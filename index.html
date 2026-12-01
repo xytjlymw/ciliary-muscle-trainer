@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>明眸 · 在线睫状肌训练与护眼放松</title>
+  <style>
+    :root {
+      --bg-deep: #0b1410;
+      --bg-panel: rgba(18, 32, 26, 0.86);
+      --bg-card: rgba(26, 46, 37, 0.72);
+      --border: rgba(110, 231, 183, 0.18);
+      --accent: #6ee7b7;
+      --accent-soft: rgba(110, 231, 183, 0.16);
+      --warm: #f6c46d;
+      --text-main: #e6f4ee;
+      --text-muted: #93b5a6;
+      --danger: #f87171;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 50% 25%, #13251d 0%, var(--bg-deep) 72%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      transition: filter 0.4s ease;
+    }
+
+    body.warm-mode {
+      filter: sepia(22%) saturate(90%) brightness(94%);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 20, 16, 0.75);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--accent) 0%, #10b981 60%, #064e3b 100%);
+      box-shadow: 0 0 18px rgba(110, 231, 183, 0.35);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-ghost {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-ghost:hover, .btn-ghost.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      padding: 20px 24px 28px;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Stage Area */
+    .stage-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 540px;
+    }
+
+    .stage-container {
+      position: relative;
+      flex: 1;
+      min-height: 460px;
+      border-radius: 24px;
+      background: radial-gradient(circle at center, #11221a 0%, #080f0c 100%);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+    }
+
+    canvas#eyeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      flex: 1;
+    }
+
+    .stage-hud-top {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      right: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .phase-badge {
+      background: rgba(11, 20, 16, 0.72);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      color: var(--accent);
+      backdrop-filter: blur(6px);
+    }
+
+    .timer-badge {
+      background: rgba(11, 20, 16, 0.72);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.92rem;
+      color: var(--text-main);
+      backdrop-filter: blur(6px);
+    }
+
+    .stage-cue-overlay {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(90%, 640px);
+      text-align: center;
+      background: rgba(10, 19, 15, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 22px;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .cue-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 4px;
+      letter-spacing: 0.4px;
+    }
+
+    .cue-sub {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .progress-bar-track {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #34d399, var(--warm));
+      transition: width 0.25s linear;
+    }
+
+    /* Transport Controls */
+    .transport-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      flex-wrap: wrap;
+    }
+
+    .transport-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #052e1e;
+      font-weight: 700;
+      border: none;
+      padding: 11px 26px;
+      border-radius: 999px;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.32);
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+    }
+
+    .btn-primary.paused {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #2b1802;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.28);
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .pill-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      transition: all 0.2s ease;
+    }
+
+    .pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Sidebar Controls */
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .panel-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mode-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mode-card {
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 11px 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      color: var(--text-main);
+    }
+
+    .mode-card:hover {
+      border-color: rgba(110, 231, 183, 0.4);
+    }
+
+    .mode-card.active {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--accent);
+    }
+
+    .mode-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .mode-card-time {
+      font-size: 0.75rem;
+      color: var(--accent);
+      background: rgba(110, 231, 183, 0.12);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .mode-card-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Audio Controls */
+    .control-row {
+      margin-bottom: 12px;
+    }
+
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    select, .file-upload-label {
+      width: 100%;
+      background: #0e1c16;
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.86rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .file-upload-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 8px;
+      border-style: dashed;
+      color: var(--accent);
+      font-size: 0.82rem;
+      transition: background 0.2s;
+    }
+
+    .file-upload-label:hover {
+      background: var(--accent-soft);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #34d399;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.86rem;
+    }
+
+    .toggle-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #233b31;
+      transition: 0.25s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #d1fae5;
+      transition: 0.25s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: #10b981;
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(18px);
+    }
+
+    .tips-box {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .tips-box strong {
+      color: var(--warm);
+    }
+
+    /* Fullscreen adjustments */
+    .stage-container:fullscreen {
+      border-radius: 0;
+      border: none;
+    }
+
+    @media (max-width: 960px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 14px;
+      }
+      .stage-container {
+        min-height: 380px;
+      }
+      header {
+        padding: 12px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">🌿</div>
+      <div>
+        <h1>明眸 · 睫状肌在线训练</h1>
+        <span>放松晶状体痉挛 · 语音 + 提示音全程引导</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-ghost" id="btnWarmMode" title="开启暖色低蓝光滤镜">🌙 护眼暖色</button>
+      <button class="btn-ghost" id="btnTestAudio" title="试听语音与提示音">🔊 测试提示音</button>
+      <button class="btn-ghost" id="btnFullscreen" title="全屏专注训练 (快捷键 F)">⛶ 全屏</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage-wrapper">
+      <div class="stage-container" id="stageContainer">
+        <canvas id="eyeCanvas"></canvas>
+
+        <div class="stage-hud-top">
+          <div class="phase-badge" id="phaseBadge">准备就绪 · 完整护眼流程</div>
+          <div class="timer-badge" id="timerBadge">03:30</div>
+        </div>
+
+        <div class="stage-cue-overlay" id="cueOverlay">
+          <div class="cue-title" id="cueTitle">点击「开始训练」，让眼睛休息一下</div>
+          <div class="cue-sub" id="cueSub">建议保持屏幕距离 50–60 厘米，头部不动，仅转动眼球跟随光点与语音提示。</div>
+        </div>
+
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="transport-bar">
+        <div class="transport-main">
+          <button class="btn-primary" id="btnStartPause">▶ 开始训练</button>
+          <button class="btn-ghost" id="btnNextStep" title="跳到下一项动作 (快捷键 N)">⏭ 下一动作</button>
+          <button class="btn-ghost" id="btnReset" title="重新开始">↺ 重置</button>
+        </div>
+
+        <div class="speed-group">
+          <span>节奏：</span>
+          <button class="pill-btn" data-speed="0.75">舒缓</button>
+          <button class="pill-btn active" data-speed="1">标准</button>
+          <button class="pill-btn" data-speed="1.3">轻快</button>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <!-- Training Modes -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>🎯 选择训练项目</span>
+        </div>
+        <div class="mode-list" id="modeList">
+          <button class="mode-card active" data-mode="full">
+            <div class="mode-card-head">
+              <span>✨ 完整护眼流程（推荐）</span>
+              <span class="mode-card-time">3分30秒</span>
+            </div>
+            <div class="mode-card-desc">远近变焦 → ∞字追视 → 四向拉伸 → 润眼眨眼 → 闭目热敷</div>
+          </button>
+
+          <button class="mode-card" data-mode="nearfar">
+            <div class="mode-card-head">
+              <span>🔭 远近交替变焦（睫状肌核心）</span>
+              <span class="mode-card-time">60秒</span>
+            </div>
+            <div class="mode-card-desc">听提示音在「屏幕光点」与「6米外远处」间切换，直接锻炼睫状肌弹性</div>
+          </button>
+
+          <button class="mode-card" data-mode="figure8">
+            <div class="mode-card-head">
+              <span>∞ 无限符号平滑追视</span>
+              <span class="mode-card-time">45秒</span>
+            </div>
+            <div class="mode-card-desc">眼球跟随柔光沿 ∞ 轨迹移动，缓解眼外肌僵硬与盯屏疲劳</div>
+          </button>
+
+          <button class="mode-card" data-mode="directions">
+            <div class="mode-card-head">
+              <span>🧭 四向与对角拉伸</span>
+              <span class="mode-card-time">40秒</span>
+            </div>
+            <div class="mode-card-desc">上、下、左、右及顺逆时针绕眼，听清脆提示音切换方向</div>
+          </button>
+
+          <button class="mode-card" data-mode="blink">
+            <div class="mode-card-head">
+              <span>💧 节律眨眼润眼</span>
+              <span class="mode-card-time">30秒</span>
+            </div>
+            <div class="mode-card-desc">随水滴提示音完整轻闭再睁开，分泌泪膜缓解干涩酸胀</div>
+          </button>
+
+          <button class="mode-card" data-mode="palming">
+            <div class="mode-card-head">
+              <span>🤲 闭目热敷与深呼吸</span>
+              <span class="mode-card-time">45秒</span>
+            </div>
+            <div class="mode-card-desc">屏幕变暗，仅靠语音与颂钵音引导搓热掌心敷眼放松</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Audio & BGM Settings -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>🎵 背景音乐与语音指挥</span>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>背景音乐</span>
+            <span id="bgmNameLabel">森林禅音</span>
+          </div>
+          <select id="bgmSelect">
+            <option value="zen" selected>🎋 森林禅意（五声柔音）</option>
+            <option value="rain">🌧️ 静谧细雨（护眼白噪）</option>
+            <option value="ocean">🌊 海浪呼吸（舒缓节律）</option>
+            <option value="alpha">✨ 深度放松（暖色α波）</option>
+            <option value="none">🔇 关闭背景乐</option>
+            <option value="custom" id="customBgmOption" disabled>📁 自定义本地音频（未导入）</option>
+          </select>
+
+          <label class="file-upload-label" for="customAudioInput">
+            📂 导入本地音乐（MP3 / WAV / OGG）
+          </label>
+          <input type="file" id="customAudioInput" accept="audio/*" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>背景乐音量</span>
+            <span id="bgmVolVal">45%</span>
+          </div>
+          <input type="range" id="bgmVolume" min="0" max="100" value="45" />
+        </div>
+
+        <div class="toggle-row">
+          <span>🗣️ 中文语音动作指挥</span>
+          <label class="switch">
+            <input type="checkbox" id="toggleVoice" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>🔔 节点清脆提示音</span>
+          <label class="switch">
+            <input type="checkbox" id="toggleChime" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Fatigue Tips -->
+      <div class="panel tips-box">
+        <strong>💡 极度疲劳时的小提示：</strong><br />
+        眼睛酸胀不想看屏幕时，可以直接点击<strong>「开始训练」</strong>，开启语音和提示音，只听声音指挥完成<strong>远近看</strong>与<strong>闭目热敷</strong>即可。快捷键：<code>空格</code> 暂停/继续，<code>N</code> 下一动作，<code>F</code> 全屏。
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    /* ============================================================
+       1. Audio Engine: Procedural BGM + Cues + Custom File + Voice
+       ============================================================ */
+    class EyeAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.bgmGain = null;
+        this.cueGain = null;
+        this.currentBgmType = 'zen';
+        this.bgmVolume = 0.45;
+        this.voiceEnabled = true;
+        this.chimeEnabled = true;
+        this.bgmNodes = [];
+        this.bgmTimers = [];
+        this.customAudioEl = new Audio();
+        this.customAudioEl.loop = true;
+        this.customAudioUrl = null;
+        this.isBgmPlaying = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.bgmGain = this.ctx.createGain();
+          this.bgmGain.gain.value = this.bgmVolume * 0.55;
+          this.bgmGain.connect(this.ctx.destination);
+
+          this.cueGain = this.ctx.createGain();
+          this.cueGain.gain.value = 0.45;
+          this.cueGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setBgmVolume(val0to1) {
+        this.bgmVolume = val0to1;
+        if (this.bgmGain && this.ctx) {
+          this.bgmGain.gain.setTargetAtTime(val0to1 * 0.55, this.ctx.currentTime, 0.08);
+        }
+        this.customAudioEl.volume = val0to1;
+      }
+
+      loadCustomFile(file) {
+        if (this.customAudioUrl) URL.revokeObjectURL(this.customAudioUrl);
+        this.customAudioUrl = URL.createObjectURL(file);
+        this.customAudioEl.src = this.customAudioUrl;
+        this.customAudioEl.volume = this.bgmVolume;
+      }
+
+      stopBgm() {
+        this.isBgmPlaying = false;
+        this.bgmTimers.forEach(id => clearInterval(id));
+        this.bgmTimers = [];
+        this.bgmNodes.forEach(node => {
+          try { if (node.stop) node.stop(); } catch (_) {}
+          try { node.disconnect(); } catch (_) {}
+        });
+        this.bgmNodes = [];
+        this.customAudioEl.pause();
+      }
+
+      startBgm(type = this.currentBgmType) {
+        this.currentBgmType = type;
+        this.stopBgm();
+        if (type === 'none') return;
+        this.init();
+        this.isBgmPlaying = true;
+
+        if (type === 'custom') {
+          if (this.customAudioUrl) {
+            this.customAudioEl.volume = this.bgmVolume;
+            this.customAudioEl.play().catch(() => {});
+          }
+          return;
+        }
+
+        if (type === 'rain') {
+          this._startRain();
+        } else if (type === 'ocean') {
+          this._startOcean();
+        } else if (type === 'alpha') {
+          this._startAlphaPad();
+        } else if (type === 'zen') {
+          this._startZenChimes();
+        }
+      }
+
+      _createPinkNoiseBuffer(seconds = 4) {
+        const bufferSize = this.ctx.sampleRate * seconds;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = buffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+          b6 = white * 0.115926;
+        }
+        return buffer;
+      }
+
+      _startRain() {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this._createPinkNoiseBuffer(5);
+        src.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1100;
+
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 180;
+
+        src.connect(filter);
+        filter.connect(hp);
+        hp.connect(this.bgmGain);
+        src.start();
+        this.bgmNodes.push(src, filter, hp);
+      }
+
+      _startOcean() {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this._createPinkNoiseBuffer(6);
+        src.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+
+        const waveGain = this.ctx.createGain();
+        waveGain.gain.value = 0.55;
+
+        const lfo = this.ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.12; // ~8.3s gentle wave cycle
+        const lfoGain = this.ctx.createGain();
+        lfoGain.gain.value = 0.38;
+
+        const filterLfoGain = this.ctx.createGain();
+        filterLfoGain.gain.value = 260;
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(waveGain.gain);
+        lfo.connect(filterLfoGain);
+        filterLfoGain.connect(filter.frequency);
+
+        src.connect(filter);
+        filter.connect(waveGain);
+        waveGain.connect(this.bgmGain);
+
+        src.start();
+        lfo.start();
+        this.bgmNodes.push(src, filter, waveGain, lfo, lfoGain, filterLfoGain);
+      }
+
+      _startAlphaPad() {
+        // Warm 174Hz + 261.63Hz + subtle 10Hz alpha binaural beat
+        const freqs = [174, 261.63, 271.63, 392.0];
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = idx === 0 ? 'sine' : 'triangle';
+          osc.frequency.value = f;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 500;
+
+          const g = this.ctx.createGain();
+          g.gain.value = idx === 0 ? 0.18 : 0.08;
+
+          osc.connect(filter);
+          filter.connect(g);
+          g.connect(this.bgmGain);
+          osc.start();
+          this.bgmNodes.push(osc, filter, g);
+        });
+      }
+
+      _startZenChimes() {
+        // Soft drone bed + pentatonic chimes (C D E G A)
+        const drone = this.ctx.createOscillator();
+        drone.type = 'sine';
+        drone.frequency.value = 130.81; // C3
+        const droneGain = this.ctx.createGain();
+        droneGain.gain.value = 0.12;
+        drone.connect(droneGain);
+        droneGain.connect(this.bgmGain);
+        drone.start();
+        this.bgmNodes.push(drone, droneGain);
+
+        const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33];
+        const playNote = () => {
+          if (!this.isBgmPlaying || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const freq = scale[Math.floor(Math.random() * scale.length)];
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(0.16, now + 0.12);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+
+          osc.connect(g);
+          g.connect(this.bgmGain);
+          osc.start(now);
+          osc.stop(now + 3.3);
+        };
+
+        playNote();
+        const timer = setInterval(playNote, 2400);
+        this.bgmTimers.push(timer);
+      }
+
+      /* Pleasant Audio Cues */
+      playChime(kind = 'phase') {
+        if (!this.chimeEnabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        const tone = (freq, startOffset, duration, peak = 0.35, type = 'sine') => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          g.gain.setValueAtTime(0.0001, now + startOffset);
+          g.gain.exponentialRampToValueAtTime(peak, now + startOffset + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+          osc.connect(g);
+          g.connect(this.cueGain);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration + 0.05);
+        };
+
+        if (kind === 'far') {
+          // Rising bright bell -> look far
+          tone(523.25, 0, 0.55, 0.32);
+          tone(783.99, 0.14, 0.85, 0.28);
+        } else if (kind === 'near') {
+          // Warm lower bell -> look near
+          tone(440.0, 0, 0.5, 0.3);
+          tone(329.63, 0.14, 0.75, 0.28);
+        } else if (kind === 'step') {
+          // Crisp single wooden marimba tick
+          tone(587.33, 0, 0.28, 0.26, 'triangle');
+        } else if (kind === 'blink') {
+          // Gentle water drop
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.exponentialRampToValueAtTime(0.28, now + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+          osc.connect(g);
+          g.connect(this.cueGain);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (kind === 'bowl') {
+          // Singing bowl for palming/completion
+          tone(256, 0, 2.6, 0.32, 'sine');
+          tone(512, 0.02, 2.0, 0.14, 'sine');
+          tone(768, 0.04, 1.4, 0.07, 'sine');
+        } else {
+          // Phase transition triad
+          tone(392.0, 0, 0.6, 0.25);
+          tone(493.88, 0.12, 0.65, 0.25);
+          tone(587.33, 0.24, 0.9, 0.28);
+        }
+      }
+
+      speak(text, interrupt = true) {
+        if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+        if (interrupt) window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-CN';
+        utter.rate = 0.92;
+        utter.pitch = 1.0;
+        utter.volume = 0.95;
+        window.speechSynthesis.speak(utter);
+      }
+
+      stopVoice() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      }
+    }
+
+    /* ============================================================
+       2. Training Sequence Definitions
+       ============================================================ */
+    const STEPS_CATALOG = {
+      nearfar: {
+        id: 'nearfar',
+        name: '远近交替变焦',
+        duration: 60,
+        introVoice: '第一项，远近交替变焦。请听提示音，在屏幕光点和远处景物之间切换视线。',
+        cueTitle: '远近交替变焦',
+        cueSub: '高音提示请看 6 米外远处；低音提示请回到屏幕中心光点。'
+      },
+      figure8: {
+        id: 'figure8',
+        name: '∞字平滑追视',
+        duration: 45,
+        introVoice: '接下来，无限符号平滑追视。头部保持不动，用眼睛柔和地跟随绿色光点移动。',
+        cueTitle: '∞ 字平滑追视',
+        cueSub: '放松眉心，头部不动，眼球平稳跟随光点画横 8 字。'
+      },
+      directions: {
+        id: 'directions',
+        name: '四向与对角拉伸',
+        duration: 40,
+        introVoice: '四向拉伸。请跟随提示音和光点，依次看向上、下、左、右，舒展眼周肌肉。',
+        cueTitle: '四向眼球拉伸',
+        cueSub: '头部保持正直，随提示音将视线移向指定方向并停留片刻。'
+      },
+      blink: {
+        id: 'blink',
+        name: '节律眨眼润眼',
+        duration: 30,
+        introVoice: '节律眨眼润眼。听到水滴声时，轻柔地完全闭上眼睛，再慢慢睁开。',
+        cueTitle: '节律眨眼润眼',
+        cueSub: '不要用力挤眼，随水滴提示音完整轻闭、轻睁，湿润角膜。'
+      },
+      palming: {
+        id: 'palming',
+        name: '闭目热敷深呼吸',
+        duration: 35,
+        introVoice: '最后一项，闭目热敷放松。请搓热双手掌心，轻轻盖在闭着的双眼上，跟随呼吸放松。',
+        cueTitle: '闭目热敷 · 深呼吸',
+        cueSub: '无需看屏幕，掌心轻敷双眼，吸气 4 秒，呼气 6 秒。'
+      }
+    };
+
+    const MODES = {
+      full: ['nearfar', 'figure8', 'directions', 'blink', 'palming'],
+      nearfar: ['nearfar'],
+      figure8: ['figure8'],
+      directions: ['directions'],
+      blink: ['blink'],
+      palming: ['palming']
+    };
+
+    /* ============================================================
+       3. App State & Canvas Renderer
+       ============================================================ */
+    const audio = new EyeAudioEngine();
+    const canvas = document.getElementById('eyeCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const ui = {
+      phaseBadge: document.getElementById('phaseBadge'),
+      timerBadge: document.getElementById('timerBadge'),
+      cueTitle: document.getElementById('cueTitle'),
+      cueSub: document.getElementById('cueSub'),
+      progressFill: document.getElementById('progressFill'),
+      btnStartPause: document.getElementById('btnStartPause'),
+      btnNextStep: document.getElementById('btnNextStep'),
+      btnReset: document.getElementById('btnReset'),
+      btnWarmMode: document.getElementById('btnWarmMode'),
+      btnTestAudio: document.getElementById('btnTestAudio'),
+      btnFullscreen: document.getElementById('btnFullscreen'),
+      stageContainer: document.getElementById('stageContainer'),
+      bgmSelect: document.getElementById('bgmSelect'),
+      bgmNameLabel: document.getElementById('bgmNameLabel'),
+      bgmVolume: document.getElementById('bgmVolume'),
+      bgmVolVal: document.getElementById('bgmVolVal'),
+      customAudioInput: document.getElementById('customAudioInput'),
+      customBgmOption: document.getElementById('customBgmOption'),
+      toggleVoice: document.getElementById('toggleVoice'),
+      toggleChime: document.getElementById('toggleChime')
+    };
+
+    const state = {
+      modeKey: 'full',
+      speed: 1.0,
+      running: false,
+      completed: false,
+      stepIndex: 0,
+      stepElapsed: 0,
+      lastFrameTime: 0,
+      subPhaseKey: ''
+    };
+
+    function getSteps() {
+      return MODES[state.modeKey].map(k => STEPS_CATALOG[k]);
+    }
+
+    function getTotalDuration() {
+      return getSteps().reduce((sum, s) => sum + s.duration, 0);
+    }
+
+    function getElapsedTotal() {
+      const steps = getSteps();
+      let t = 0;
+      for (let i = 0; i < state.stepIndex; i++) t += steps[i].duration;
+      return t + state.stepElapsed;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function updateIdleUI() {
+      const steps = getSteps();
+      const step = steps[state.stepIndex] || steps[0];
+      const remaining = getTotalDuration() - getElapsedTotal();
+      ui.timerBadge.textContent = formatTime(remaining);
+      ui.progressFill.style.width = `${Math.min(100, (getElapsedTotal() / getTotalDuration()) * 100)}%`;
+
+      if (!state.running && getElapsedTotal() === 0 && !state.completed) {
+        ui.phaseBadge.textContent = `准备就绪 · ${state.modeKey === 'full' ? '完整护眼流程' : step.name}`;
+        ui.cueTitle.textContent = '点击「开始训练」，让眼睛休息一下';
+        ui.cueSub.textContent = step.cueSub;
+      }
+    }
+
+    function enterStep(index) {
+      const steps = getSteps();
+      if (index >= steps.length) {
+        finishSession();
+        return;
+      }
+      state.stepIndex = index;
+      state.stepElapsed = 0;
+      state.subPhaseKey = '';
+      const step = steps[index];
+      ui.phaseBadge.textContent = `${index + 1}/${steps.length} · ${step.name}`;
+      ui.cueTitle.textContent = step.cueTitle;
+      ui.cueSub.textContent = step.cueSub;
+      audio.playChime(step.id === 'palming' ? 'bowl' : 'phase');
+      audio.speak(step.introVoice, true);
+    }
+
+    function finishSession() {
+      state.running = false;
+      state.completed = true;
+      audio.stopBgm();
+      audio.playChime('bowl');
+      audio.speak('本次睫状肌护眼训练已完成。请慢慢睁开双眼，感受眼部的轻松与湿润。', true);
+      ui.btnStartPause.textContent = '▶ 再练一次';
+      ui.btnStartPause.classList.remove('paused');
+      ui.phaseBadge.textContent = '✅ 训练完成';
+      ui.timerBadge.textContent = '00:00';
+      ui.progressFill.style.width = '100%';
+      ui.cueTitle.textContent = '太棒了，眼部放松已完成！';
+      ui.cueSub.textContent = '建议每用眼 40 分钟回来放松 3 分钟，保持睫状肌活力。';
+    }
+
+    function startOrPause() {
+      audio.init();
+      if (state.completed) {
+        resetSession(false);
+      }
+      if (!state.running) {
+        state.running = true;
+        state.lastFrameTime = performance.now();
+        ui.btnStartPause.textContent = '⏸ 暂停训练';
+        ui.btnStartPause.classList.add('paused');
+        audio.startBgm(ui.bgmSelect.value);
+        if (state.stepElapsed === 0) {
+          enterStep(state.stepIndex);
+        }
+      } else {
+        state.running = false;
+        ui.btnStartPause.textContent = '▶ 继续训练';
+        ui.btnStartPause.classList.remove('paused');
+        audio.stopBgm();
+        audio.stopVoice();
+      }
+    }
+
+    function resetSession(stopAll = true) {
+      state.running = false;
+      state.completed = false;
+      state.stepIndex = 0;
+      state.stepElapsed = 0;
+      state.subPhaseKey = '';
+      if (stopAll) {
+        audio.stopBgm();
+        audio.stopVoice();
+      }
+      ui.btnStartPause.textContent = '▶ 开始训练';
+      ui.btnStartPause.classList.remove('paused');
+      updateIdleUI();
+    }
+
+    /* ============================================================
+       4. Step Sub-Phase Cues & Visual Drawing
+       ============================================================ */
+    function drawAmbientRings(w, h, t) {
+      const cx = w / 2, cy = h / 2;
+      ctx.save();
+      for (let i = 1; i <= 3; i++) {
+        const r = Math.min(w, h) * (0.14 * i) + Math.sin(t * 0.6 + i) * 6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(110, 231, 183, ${0.07 - i * 0.015})`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawGlowingOrb(x, y, radius, color = '#6ee7b7', innerColor = '#ffffff') {
+      ctx.save();
+      const glow = ctx.createRadialGradient(x, y, radius * 0.1, x, y, radius * 2.6);
+      glow.addColorStop(0, color);
+      glow.addColorStop(0.45, color + '55');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 0.38, 0, Math.PI * 2);
+      ctx.fillStyle = innerColor;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderStep(step, elapsed, w, h, nowSec) {
+      const cx = w / 2;
+      const cy = h / 2 - 14;
+      const minDim = Math.min(w, h);
+
+      if (step.id === 'nearfar') {
+        // 10s cycle: 0-5s look near (contracted/sharp focus), 5-10s look far (expanded horizon)
+        const cycleDur = 10 / state.speed;
+        const pos = (elapsed % cycleDur) / cycleDur;
+        const isFar = pos >= 0.5;
+        const subKey = isFar ? 'far' : 'near';
+
+        if (state.running && state.subPhaseKey !== subKey && elapsed > 2.2) {
+          state.subPhaseKey = subKey;
+          if (isFar) {
+            audio.playChime('far');
+            audio.speak('请抬头看远处，放松眼睛', true);
+            ui.cueTitle.textContent = '🏔️ 远眺放松（看 6 米外远处）';
+            ui.cueSub.textContent = '把视线移出屏幕，看向窗外或房间最远处的物体，放松睫状肌。';
+          } else {
+            audio.playChime('near');
+            audio.speak('回到屏幕，盯紧中心光点', true);
+            ui.cueTitle.textContent = '🎯 近处聚焦（盯紧中心光点）';
+            ui.cueSub.textContent = '看清光点中心的纹理，保持自然呼吸，不要屏气。';
+          }
+        }
+
+        // Smooth depth tunnel rings
+        const phaseSmooth = isFar ? (pos - 0.5) * 2 : pos * 2;
+        const orbRadius = isFar
+          ? 14 + (1 - Math.cos(phaseSmooth * Math.PI)) * 18
+          : 44 - (1 - Math.cos(phaseSmooth * Math.PI)) * 14;
+
+        for (let i = 0; i < 6; i++) {
+          const ringR = ((i * 52 + (isFar ? -elapsed * 32 : elapsed * 32)) % 312 + 312) % 312;
+          ctx.beginPath();
+          ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = isFar
+            ? `rgba(246, 196, 109, ${Math.max(0, 0.25 - ringR / 1400)})`
+            : `rgba(110, 231, 183, ${Math.max(0, 0.28 - ringR / 1300)})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        drawGlowingOrb(cx, cy, orbRadius, isFar ? '#f6c46d' : '#6ee7b7');
+      }
+      else if (step.id === 'figure8') {
+        // Draw faint ∞ guide path
+        const rx = Math.min(w * 0.36, 300);
+        const ry = Math.min(h * 0.24, 150);
+
+        ctx.save();
+        ctx.beginPath();
+        for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.05) {
+          const px = cx + rx * Math.sin(a);
+          const py = cy + ry * Math.sin(a * 2) * 0.55;
+          if (a === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.16)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 8]);
+        ctx.stroke();
+        ctx.restore();
+
+        const theta = elapsed * 0.85 * state.speed;
+        const ox = cx + rx * Math.sin(theta);
+        const oy = cy + ry * Math.sin(theta * 2) * 0.55;
+        drawGlowingOrb(ox, oy, 18, '#6ee7b7');
+      }
+      else if (step.id === 'directions') {
+        const dirs = [
+          { key: 'up', label: '⬆️ 向上看', voice: '向上看', dx: 0, dy: -1 },
+          { key: 'down', label: '⬇️ 向下看', voice: '向下看', dx: 0, dy: 1 },
+          { key: 'left', label: '⬅️ 向左看', voice: '向左看', dx: -1, dy: 0 },
+          { key: 'right', label: '➡️ 向右看', voice: '向右看', dx: 1, dy: 0 },
+          { key: 'ul', label: '↖️ 看向左上角', voice: '看左上角', dx: -0.78, dy: -0.78 },
+          { key: 'dr', label: '↘️ 看向右下角', voice: '看右下角', dx: 0.78, dy: 0.78 },
+          { key: 'ur', label: '↗️ 看向右上角', voice: '看右上角', dx: 0.78, dy: -0.78 },
+          { key: 'dl', label: '↙️ 看向左下角', voice: '看左下角', dx: -0.78, dy: 0.78 }
+        ];
+        const segDur = 4.2 / state.speed;
+        const idx = Math.floor(elapsed / segDur) % dirs.length;
+        const d = dirs[idx];
+
+        if (state.running && state.subPhaseKey !== d.key && elapsed > 2.2) {
+          state.subPhaseKey = d.key;
+          audio.playChime('step');
+          audio.speak(d.voice, true);
+          ui.cueTitle.textContent = d.label;
+          ui.cueSub.textContent = '头部保持不动，眼球轻柔伸展至目标方向。';
+        }
+
+        // Crosshair guide
+        const spanX = Math.min(w * 0.36, 280);
+        const spanY = Math.min(h * 0.28, 165);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - spanX, cy); ctx.lineTo(cx + spanX, cy);
+        ctx.moveTo(cx, cy - spanY); ctx.lineTo(cx, cy + spanY);
+        ctx.stroke();
+        ctx.restore();
+
+        const tx = cx + d.dx * spanX;
+        const ty = cy + d.dy * spanY;
+        drawGlowingOrb(tx, ty, 20, '#34d399');
+      }
+      else if (step.id === 'blink') {
+        const cycleDur = 3.6 / state.speed;
+        const phase = (elapsed % cycleDur) / cycleDur;
+        const isClosed = phase < 0.38;
+        const subKey = isClosed ? 'close' : 'open';
+
+        if (state.running && state.subPhaseKey !== subKey && elapsed > 2.0) {
+          state.subPhaseKey = subKey;
+          if (isClosed) {
+            audio.playChime('blink');
+            ui.cueTitle.textContent = '😌 轻柔闭眼';
+            ui.cueSub.textContent = '让上眼睑完全覆盖眼球，滋润眼表。';
+          } else {
+            ui.cueTitle.textContent = '👀 缓缓睁开';
+            ui.cueSub.textContent = '保持自然放松，准备下一次眨眼。';
+          }
+        }
+
+        // Draw stylized eyelid animation
+        const openAmt = isClosed
+          ? Math.max(0.02, 1 - Math.sin((phase / 0.38) * Math.PI))
+          : 1;
+        const eyeW = Math.min(minDim * 0.36, 150);
+        const eyeH = 68 * openAmt;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx - eyeW, cy);
+        ctx.quadraticCurveTo(cx, cy - eyeH, cx + eyeW, cy);
+        ctx.quadraticCurveTo(cx, cy + eyeH, cx - eyeW, cy);
+        ctx.strokeStyle = '#6ee7b7';
+        ctx.lineWidth = 3;
+        ctx.fillStyle = 'rgba(110, 231, 183, 0.10)';
+        ctx.fill();
+        ctx.stroke();
+
+        if (openAmt > 0.25) {
+          drawGlowingOrb(cx, cy, 18 * openAmt, '#6ee7b7');
+        }
+        ctx.restore();
+      }
+      else if (step.id === 'palming') {
+        // Warm dim breathing aura (4s inhale, 6s exhale = 10s cycle)
+        const breathCycle = 10;
+        const bPos = (elapsed % breathCycle) / breathCycle;
+        const inhaling = bPos < 0.4;
+        const subKey = inhaling ? 'in' : 'out';
+
+        if (state.running && state.subPhaseKey !== subKey && elapsed > 3.2) {
+          state.subPhaseKey = subKey;
+          if (inhaling) {
+            audio.playChime('near');
+            audio.speak('慢慢吸气', true);
+            ui.cueTitle.textContent = '🌬️ 闭眼 · 慢慢吸气（4秒）';
+            ui.cueSub.textContent = '感受掌心的温暖传递到眼周，肩膀自然下沉。';
+          } else {
+            audio.speak('缓缓呼气，彻底放松', true);
+            ui.cueTitle.textContent = '😌 闭眼 · 缓缓呼气（6秒）';
+            ui.cueSub.textContent = '释放眼部与眉心的紧绷感。';
+          }
+        }
+
+        const scale = inhaling
+          ? 0.55 + (bPos / 0.4) * 0.45
+          : 1.0 - ((bPos - 0.4) / 0.6) * 0.45;
+        const r = Math.min(w, h) * 0.22 * scale;
+
+        const aura = ctx.createRadialGradient(cx, cy, 8, cx, cy, r * 1.8);
+        aura.addColorStop(0, 'rgba(246, 196, 109, 0.32)');
+        aura.addColorStop(0.6, 'rgba(16, 185, 129, 0.12)');
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function animationLoop(now) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const nowSec = now / 1000;
+      const steps = getSteps();
+      const currentStep = steps[state.stepIndex] || steps[0];
+
+      if (state.running) {
+        const dt = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+        state.lastFrameTime = now;
+        state.stepElapsed += dt;
+
+        if (state.stepElapsed >= currentStep.duration) {
+          enterStep(state.stepIndex + 1);
+        }
+
+        const remaining = getTotalDuration() - getElapsedTotal();
+        ui.timerBadge.textContent = formatTime(remaining);
+        ui.progressFill.style.width = `${Math.min(100, (getElapsedTotal() / getTotalDuration()) * 100)}%`;
+      }
+
+      drawAmbientRings(w, h, nowSec);
+
+      if (!state.running && getElapsedTotal() === 0) {
+        // Gentle breathing idle orb
+        const r = 22 + Math.sin(nowSec * 1.8) * 5;
+        drawGlowingOrb(w / 2, h / 2 - 14, r, '#6ee7b7');
+      } else {
+        const activeStep = steps[Math.min(state.stepIndex, steps.length - 1)];
+        renderStep(activeStep, state.stepElapsed, w, h, nowSec);
+      }
+
+      requestAnimationFrame(animationLoop);
+    }
+
+    /* ============================================================
+       5. Event Listeners & Wiring
+       ============================================================ */
+    ui.btnStartPause.addEventListener('click', startOrPause);
+
+    ui.btnNextStep.addEventListener('click', () => {
+      audio.init();
+      if (!state.running && !state.completed) {
+        startOrPause();
+        return;
+      }
+      enterStep(state.stepIndex + 1);
+    });
+
+    ui.btnReset.addEventListener('click', () => resetSession(true));
+
+    ui.btnWarmMode.addEventListener('click', () => {
+      document.body.classList.toggle('warm-mode');
+      ui.btnWarmMode.classList.toggle('active');
+    });
+
+    ui.btnTestAudio.addEventListener('click', () => {
+      audio.init();
+      audio.playChime('phase');
+      audio.speak('提示音与语音指挥已就绪，请放松双眼。', true);
+    });
+
+    ui.btnFullscreen.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        ui.stageContainer.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    document.querySelectorAll('.mode-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-card').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.modeKey = btn.dataset.mode;
+        resetSession(true);
+      });
+    });
+
+    document.querySelectorAll('.pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.speed = parseFloat(btn.dataset.speed);
+      });
+    });
+
+    ui.bgmSelect.addEventListener('change', () => {
+      const opt = ui.bgmSelect.options[ui.bgmSelect.selectedIndex];
+      ui.bgmNameLabel.textContent = opt.text.replace(/^[^\s]+\s/, '');
+      if (state.running) {
+        audio.startBgm(ui.bgmSelect.value);
+      } else {
+        audio.currentBgmType = ui.bgmSelect.value;
+      }
+    });
+
+    ui.bgmVolume.addEventListener('input', () => {
+      const v = parseInt(ui.bgmVolume.value, 10);
+      ui.bgmVolVal.textContent = `${v}%`;
+      audio.setBgmVolume(v / 100);
+    });
+
+    ui.customAudioInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      audio.loadCustomFile(file);
+      ui.customBgmOption.disabled = false;
+      ui.customBgmOption.textContent = `📁 ${file.name.slice(0, 18)}`;
+      ui.bgmSelect.value = 'custom';
+      ui.bgmNameLabel.textContent = file.name.slice(0, 14);
+      if (state.running) {
+        audio.startBgm('custom');
+      }
+    });
+
+    ui.toggleVoice.addEventListener('change', () => {
+      audio.voiceEnabled = ui.toggleVoice.checked;
+      if (!audio.voiceEnabled) audio.stopVoice();
+    });
+
+    ui.toggleChime.addEventListener('change', () => {
+      audio.chimeEnabled = ui.toggleChime.checked;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        startOrPause();
+      } else if (e.key === 'n' || e.key === 'N') {
+        if (state.running) enterStep(state.stepIndex + 1);
+      } else if (e.key === 'f' || e.key === 'F') {
+        ui.btnFullscreen.click();
+      }
+    });
+
+    updateIdleUI();
+    requestAnimationFrame(animationLoop);
+  </script>
+</body>
+</html>
