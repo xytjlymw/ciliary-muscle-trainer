@@ -444,6 +444,17 @@
       border-bottom: none;
     }
 
+    .voice-status {
+      margin-top: 6px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .voice-status.warn {
+      color: var(--warm);
+    }
+
     .switch {
       position: relative;
       display: inline-block;
@@ -634,7 +645,7 @@
         <div class="control-row">
           <div class="control-label">
             <span>背景音乐</span>
-            <span id="bgmNameLabel">森林禅音</span>
+            <span id="bgmNameLabel">森林禅意</span>
           </div>
           <select id="bgmSelect">
             <option value="zen" selected>🎋 森林禅意（五声柔音）</option>
@@ -665,6 +676,16 @@
             <input type="checkbox" id="toggleVoice" checked />
             <span class="slider"></span>
           </label>
+        </div>
+
+        <div class="control-row" style="margin-top: 8px;">
+          <div class="control-label">
+            <span>中文语音音色</span>
+          </div>
+          <select id="voiceSelect">
+            <option value="">自动匹配中文语音...</option>
+          </select>
+          <div class="voice-status" id="voiceStatus">正在检测浏览器语音包...</div>
         </div>
 
         <div class="toggle-row">
@@ -703,6 +724,86 @@
         this.customAudioEl.loop = true;
         this.customAudioUrl = null;
         this.isBgmPlaying = false;
+
+        // Speech synthesis state
+        this.voices = [];
+        this.selectedVoiceURI = '';
+        this.currentUtter = null;
+        this.speakTimer = null;
+        this.onVoicesUpdated = null;
+
+        if ('speechSynthesis' in window) {
+          this.refreshVoices();
+          window.speechSynthesis.onvoiceschanged = () => this.refreshVoices();
+          // Fallback polls for browsers that populate voices asynchronously without firing event
+          setTimeout(() => this.refreshVoices(), 300);
+          setTimeout(() => this.refreshVoices(), 1200);
+        }
+      }
+
+      isChineseVoice(v) {
+        const lang = (v.lang || '').toLowerCase();
+        const name = (v.name || '').toLowerCase();
+        return (
+          lang.startsWith('zh') ||
+          lang.includes('cmn') ||
+          name.includes('chinese') ||
+          name.includes('mandarin') ||
+          name.includes('普通话') ||
+          name.includes('中文') ||
+          name.includes('xiaoxiao') ||
+          name.includes('yunxi') ||
+          name.includes('tingting') ||
+          name.includes('huihui') ||
+          name.includes('yaoyao') ||
+          name.includes('kangkang')
+        );
+      }
+
+      scoreChineseVoice(v) {
+        const lang = (v.lang || '').toLowerCase();
+        const name = (v.name || '').toLowerCase();
+        let score = 0;
+        if (lang === 'zh-cn' || lang === 'zh_cn') score += 50;
+        else if (lang.startsWith('zh')) score += 30;
+        if (name.includes('xiaoxiao') || name.includes('yunxi') || name.includes('natural')) score += 40;
+        if (name.includes('google') && this.isChineseVoice(v)) score += 35;
+        if (name.includes('tingting') || name.includes('ting-ting')) score += 30;
+        if (name.includes('microsoft')) score += 20;
+        if (!v.localService) score += 10; // Online neural voices usually sound better
+        return score;
+      }
+
+      refreshVoices() {
+        if (!('speechSynthesis' in window)) return [];
+        const all = window.speechSynthesis.getVoices() || [];
+        if (all.length === 0) return [];
+        this.voices = all;
+
+        const zhVoices = all
+          .filter(v => this.isChineseVoice(v))
+          .sort((a, b) => this.scoreChineseVoice(b) - this.scoreChineseVoice(a));
+
+        if (!this.selectedVoiceURI || !all.some(v => v.voiceURI === this.selectedVoiceURI)) {
+          this.selectedVoiceURI = zhVoices.length > 0 ? zhVoices[0].voiceURI : '';
+        }
+
+        if (typeof this.onVoicesUpdated === 'function') {
+          this.onVoicesUpdated(zhVoices, all);
+        }
+        return zhVoices;
+      }
+
+      getActiveVoice() {
+        if (!this.voices.length) this.refreshVoices();
+        if (this.selectedVoiceURI) {
+          const found = this.voices.find(v => v.voiceURI === this.selectedVoiceURI);
+          if (found) return found;
+        }
+        const zh = this.voices
+          .filter(v => this.isChineseVoice(v))
+          .sort((a, b) => this.scoreChineseVoice(b) - this.scoreChineseVoice(a));
+        return zh[0] || null;
       }
 
       init() {
@@ -828,7 +929,7 @@
 
         const lfo = this.ctx.createOscillator();
         lfo.type = 'sine';
-        lfo.frequency.value = 0.12; // ~8.3s gentle wave cycle
+        lfo.frequency.value = 0.12;
         const lfoGain = this.ctx.createGain();
         lfoGain.gain.value = 0.38;
 
@@ -850,7 +951,6 @@
       }
 
       _startAlphaPad() {
-        // Warm 174Hz + 261.63Hz + subtle 10Hz alpha binaural beat
         const freqs = [174, 261.63, 271.63, 392.0];
         freqs.forEach((f, idx) => {
           const osc = this.ctx.createOscillator();
@@ -873,10 +973,9 @@
       }
 
       _startZenChimes() {
-        // Soft drone bed + pentatonic chimes (C D E G A)
         const drone = this.ctx.createOscillator();
         drone.type = 'sine';
-        drone.frequency.value = 130.81; // C3
+        drone.frequency.value = 130.81;
         const droneGain = this.ctx.createGain();
         droneGain.gain.value = 0.12;
         drone.connect(droneGain);
@@ -930,18 +1029,14 @@
         };
 
         if (kind === 'far') {
-          // Rising bright bell -> look far
           tone(523.25, 0, 0.55, 0.32);
           tone(783.99, 0.14, 0.85, 0.28);
         } else if (kind === 'near') {
-          // Warm lower bell -> look near
           tone(440.0, 0, 0.5, 0.3);
           tone(329.63, 0.14, 0.75, 0.28);
         } else if (kind === 'step') {
-          // Crisp single wooden marimba tick
           tone(587.33, 0, 0.28, 0.26, 'triangle');
         } else if (kind === 'blink') {
-          // Gentle water drop
           const osc = this.ctx.createOscillator();
           const g = this.ctx.createGain();
           osc.type = 'sine';
@@ -955,12 +1050,10 @@
           osc.start(now);
           osc.stop(now + 0.25);
         } else if (kind === 'bowl') {
-          // Singing bowl for palming/completion
           tone(256, 0, 2.6, 0.32, 'sine');
           tone(512, 0.02, 2.0, 0.14, 'sine');
           tone(768, 0.04, 1.4, 0.07, 'sine');
         } else {
-          // Phase transition triad
           tone(392.0, 0, 0.6, 0.25);
           tone(493.88, 0.12, 0.65, 0.25);
           tone(587.33, 0.24, 0.9, 0.28);
@@ -969,17 +1062,58 @@
 
       speak(text, interrupt = true) {
         if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
-        if (interrupt) window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'zh-CN';
-        utter.rate = 0.92;
-        utter.pitch = 1.0;
-        utter.volume = 0.95;
-        window.speechSynthesis.speak(utter);
+        const synth = window.speechSynthesis;
+
+        if (this.speakTimer) {
+          clearTimeout(this.speakTimer);
+          this.speakTimer = null;
+        }
+
+        const doSpeak = () => {
+          const utter = new SpeechSynthesisUtterance(text);
+          const voice = this.getActiveVoice();
+          if (voice) {
+            utter.voice = voice;
+            utter.lang = voice.lang || 'zh-CN';
+          } else {
+            utter.lang = 'zh-CN';
+          }
+          utter.rate = 0.94;
+          utter.pitch = 1.0;
+          utter.volume = 1.0;
+
+          // Keep reference to prevent Chrome GC bug
+          this.currentUtter = utter;
+          utter.onend = () => {
+            if (this.currentUtter === utter) this.currentUtter = null;
+          };
+          utter.onerror = () => {
+            if (this.currentUtter === utter) this.currentUtter = null;
+          };
+
+          try {
+            if (synth.paused) synth.resume();
+            synth.speak(utter);
+          } catch (_) {}
+        };
+
+        if (interrupt && (synth.speaking || synth.pending)) {
+          synth.cancel();
+          // Brief delay avoids Chrome race condition where cancel() kills the next speak()
+          this.speakTimer = setTimeout(doSpeak, 65);
+        } else {
+          // Run synchronously when idle so first user click unlocks Safari/mobile speech
+          doSpeak();
+        }
       }
 
       stopVoice() {
+        if (this.speakTimer) {
+          clearTimeout(this.speakTimer);
+          this.speakTimer = null;
+        }
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        this.currentUtter = null;
       }
     }
 
@@ -1065,8 +1199,52 @@
       customAudioInput: document.getElementById('customAudioInput'),
       customBgmOption: document.getElementById('customBgmOption'),
       toggleVoice: document.getElementById('toggleVoice'),
-      toggleChime: document.getElementById('toggleChime')
+      toggleChime: document.getElementById('toggleChime'),
+      voiceSelect: document.getElementById('voiceSelect'),
+      voiceStatus: document.getElementById('voiceStatus')
     };
+
+    function populateVoiceUI(zhVoices, allVoices) {
+      ui.voiceSelect.innerHTML = '';
+      if (!('speechSynthesis' in window)) {
+        ui.voiceSelect.innerHTML = '<option value="">当前浏览器不支持语音合成</option>';
+        ui.voiceStatus.textContent = '⚠️ 当前浏览器不支持语音播报，建议换用 Edge / Chrome / Safari。';
+        ui.voiceStatus.classList.add('warn');
+        return;
+      }
+
+      if (zhVoices.length > 0) {
+        zhVoices.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.voiceURI;
+          opt.textContent = `${v.name} (${v.lang})`;
+          if (v.voiceURI === audio.selectedVoiceURI) opt.selected = true;
+          ui.voiceSelect.appendChild(opt);
+        });
+        ui.voiceStatus.textContent = `✅ 已检测到 ${zhVoices.length} 个中文语音，点击顶部「测试提示音」可试听。`;
+        ui.voiceStatus.classList.remove('warn');
+      } else if (allVoices.length > 0) {
+        const autoOpt = document.createElement('option');
+        autoOpt.value = '';
+        autoOpt.textContent = '未找到中文语音包（尝试系统默认）';
+        ui.voiceSelect.appendChild(autoOpt);
+        allVoices.slice(0, 15).forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.voiceURI;
+          opt.textContent = `${v.name} (${v.lang})`;
+          ui.voiceSelect.appendChild(opt);
+        });
+        ui.voiceStatus.textContent = '⚠️ 未检测到中文语音包。建议用 Edge 浏览器打开，或在系统设置中安装「中文(简体)」语音包。';
+        ui.voiceStatus.classList.add('warn');
+      } else {
+        ui.voiceSelect.innerHTML = '<option value="">等待系统加载语音包...</option>';
+        ui.voiceStatus.textContent = '提示：如无语音，建议使用 Edge 浏览器或安装系统中文语音包。';
+        ui.voiceStatus.classList.add('warn');
+      }
+    }
+
+    audio.onVoicesUpdated = populateVoiceUI;
+    populateVoiceUI(audio.refreshVoices(), audio.voices);
 
     const state = {
       modeKey: 'full',
@@ -1159,6 +1337,7 @@
 
     function startOrPause() {
       audio.init();
+      audio.refreshVoices();
       if (state.completed) {
         resetSession(false);
       }
@@ -1241,7 +1420,6 @@
       const minDim = Math.min(w, h);
 
       if (step.id === 'nearfar') {
-        // 10s cycle: 0-5s look near (contracted/sharp focus), 5-10s look far (expanded horizon)
         const cycleDur = 10 / state.speed;
         const pos = (elapsed % cycleDur) / cycleDur;
         const isFar = pos >= 0.5;
@@ -1262,7 +1440,6 @@
           }
         }
 
-        // Smooth depth tunnel rings
         const phaseSmooth = isFar ? (pos - 0.5) * 2 : pos * 2;
         const orbRadius = isFar
           ? 14 + (1 - Math.cos(phaseSmooth * Math.PI)) * 18
@@ -1282,7 +1459,6 @@
         drawGlowingOrb(cx, cy, orbRadius, isFar ? '#f6c46d' : '#6ee7b7');
       }
       else if (step.id === 'figure8') {
-        // Draw faint ∞ guide path
         const rx = Math.min(w * 0.36, 300);
         const ry = Math.min(h * 0.24, 150);
 
@@ -1328,7 +1504,6 @@
           ui.cueSub.textContent = '头部保持不动，眼球轻柔伸展至目标方向。';
         }
 
-        // Crosshair guide
         const spanX = Math.min(w * 0.36, 280);
         const spanY = Math.min(h * 0.28, 165);
         ctx.save();
@@ -1362,7 +1537,6 @@
           }
         }
 
-        // Draw stylized eyelid animation
         const openAmt = isClosed
           ? Math.max(0.02, 1 - Math.sin((phase / 0.38) * Math.PI))
           : 1;
@@ -1386,7 +1560,6 @@
         ctx.restore();
       }
       else if (step.id === 'palming') {
-        // Warm dim breathing aura (4s inhale, 6s exhale = 10s cycle)
         const breathCycle = 10;
         const bPos = (elapsed % breathCycle) / breathCycle;
         const inhaling = bPos < 0.4;
@@ -1448,7 +1621,6 @@
       drawAmbientRings(w, h, nowSec);
 
       if (!state.running && getElapsedTotal() === 0) {
-        // Gentle breathing idle orb
         const r = 22 + Math.sin(nowSec * 1.8) * 5;
         drawGlowingOrb(w / 2, h / 2 - 14, r, '#6ee7b7');
       } else {
@@ -1482,8 +1654,9 @@
 
     ui.btnTestAudio.addEventListener('click', () => {
       audio.init();
+      audio.refreshVoices();
       audio.playChime('phase');
-      audio.speak('提示音与语音指挥已就绪，请放松双眼。', true);
+      audio.speak('提示音与中文语音指挥已就绪，请放松双眼。', true);
     });
 
     ui.btnFullscreen.addEventListener('click', () => {
@@ -1543,6 +1716,13 @@
     ui.toggleVoice.addEventListener('change', () => {
       audio.voiceEnabled = ui.toggleVoice.checked;
       if (!audio.voiceEnabled) audio.stopVoice();
+    });
+
+    ui.voiceSelect.addEventListener('change', () => {
+      audio.selectedVoiceURI = ui.voiceSelect.value;
+      if (audio.voiceEnabled) {
+        audio.speak('已切换中文语音，请放松双眼。', true);
+      }
     });
 
     ui.toggleChime.addEventListener('change', () => {
