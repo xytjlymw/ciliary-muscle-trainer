@@ -87,6 +87,7 @@
       display: flex;
       gap: 10px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     .btn-ghost {
@@ -243,6 +244,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
     .btn-primary {
@@ -709,6 +711,9 @@
     /* ============================================================
        1. Audio Engine: Procedural BGM + Cues + Custom File + Voice
        ============================================================ */
+    const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const IS_INAPP = /MicroMessenger|QQ\/|BytedanceWebview|Weibo/i.test(navigator.userAgent);
+
     class EyeAudioEngine {
       constructor() {
         this.ctx = null;
@@ -730,12 +735,13 @@
         this.selectedVoiceURI = '';
         this.currentUtter = null;
         this.speakTimer = null;
+        this.speechUnlocked = false;
         this.onVoicesUpdated = null;
+        this.onSpeechDiagnostic = null;
 
         if ('speechSynthesis' in window) {
           this.refreshVoices();
           window.speechSynthesis.onvoiceschanged = () => this.refreshVoices();
-          // Fallback polls for browsers that populate voices asynchronously without firing event
           setTimeout(() => this.refreshVoices(), 300);
           setTimeout(() => this.refreshVoices(), 1200);
         }
@@ -754,6 +760,7 @@
           name.includes('xiaoxiao') ||
           name.includes('yunxi') ||
           name.includes('tingting') ||
+          name.includes('ting-ting') ||
           name.includes('huihui') ||
           name.includes('yaoyao') ||
           name.includes('kangkang')
@@ -770,7 +777,12 @@
         if (name.includes('google') && this.isChineseVoice(v)) score += 35;
         if (name.includes('tingting') || name.includes('ting-ting')) score += 30;
         if (name.includes('microsoft')) score += 20;
-        if (!v.localService) score += 10; // Online neural voices usually sound better
+        // On mobile, local voices are much more reliable than online voices
+        if (IS_MOBILE) {
+          if (v.localService) score += 45;
+        } else {
+          if (!v.localService) score += 10;
+        }
         return score;
       }
 
@@ -804,6 +816,17 @@
           .filter(v => this.isChineseVoice(v))
           .sort((a, b) => this.scoreChineseVoice(b) - this.scoreChineseVoice(a));
         return zh[0] || null;
+      }
+
+      unlockSpeech() {
+        if (this.speechUnlocked || !('speechSynthesis' in window)) return;
+        try {
+          const u = new SpeechSynthesisUtterance('');
+          u.lang = 'zh-CN';
+          u.volume = 0;
+          window.speechSynthesis.speak(u);
+          this.speechUnlocked = true;
+        } catch (_) {}
       }
 
       init() {
@@ -1060,7 +1083,7 @@
         }
       }
 
-      speak(text, interrupt = true) {
+      speak(text, interrupt = true, isTest = false) {
         if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
         const synth = window.speechSynthesis;
 
@@ -1069,9 +1092,9 @@
           this.speakTimer = null;
         }
 
-        const doSpeak = () => {
+        const doSpeak = (useSpecificVoice = true) => {
           const utter = new SpeechSynthesisUtterance(text);
-          const voice = this.getActiveVoice();
+          const voice = useSpecificVoice ? this.getActiveVoice() : null;
           if (voice) {
             utter.voice = voice;
             utter.lang = voice.lang || 'zh-CN';
@@ -1082,28 +1105,59 @@
           utter.pitch = 1.0;
           utter.volume = 1.0;
 
-          // Keep reference to prevent Chrome GC bug
+          let started = false;
           this.currentUtter = utter;
+
+          utter.onstart = () => {
+            started = true;
+            this.speechUnlocked = true;
+            if (isTest && typeof this.onSpeechDiagnostic === 'function') {
+              this.onSpeechDiagnostic('ok');
+            }
+          };
+
           utter.onend = () => {
             if (this.currentUtter === utter) this.currentUtter = null;
           };
+
           utter.onerror = () => {
             if (this.currentUtter === utter) this.currentUtter = null;
+            // Fallback: if binding a specific voice failed on mobile, retry with lang='zh-CN' only
+            if (useSpecificVoice && voice) {
+              doSpeak(false);
+            } else if (isTest && typeof this.onSpeechDiagnostic === 'function') {
+              this.onSpeechDiagnostic('error');
+            }
           };
 
           try {
             if (synth.paused) synth.resume();
             synth.speak(utter);
-          } catch (_) {}
+          } catch (_) {
+            if (isTest && typeof this.onSpeechDiagnostic === 'function') {
+              this.onSpeechDiagnostic('error');
+            }
+          }
+
+          if (isTest) {
+            setTimeout(() => {
+              if (!started && typeof this.onSpeechDiagnostic === 'function') {
+                this.onSpeechDiagnostic('silent');
+              }
+            }, 1500);
+          }
         };
 
         if (interrupt && (synth.speaking || synth.pending)) {
           synth.cancel();
-          // Brief delay avoids Chrome race condition where cancel() kills the next speak()
-          this.speakTimer = setTimeout(doSpeak, 65);
+          if (IS_MOBILE) {
+            // Mobile browsers require synchronous call inside user gesture
+            doSpeak(true);
+          } else {
+            this.speakTimer = setTimeout(() => doSpeak(true), 65);
+          }
         } else {
-          // Run synchronously when idle so first user click unlocks Safari/mobile speech
-          doSpeak();
+          doSpeak(true);
         }
       }
 
@@ -1208,9 +1262,14 @@
       ui.voiceSelect.innerHTML = '';
       if (!('speechSynthesis' in window)) {
         ui.voiceSelect.innerHTML = '<option value="">当前浏览器不支持语音合成</option>';
-        ui.voiceStatus.textContent = '⚠️ 当前浏览器不支持语音播报，建议换用 Edge / Chrome / Safari。';
+        ui.voiceStatus.textContent = '⚠️ 当前浏览器不支持语音播报，请使用 Safari / Chrome / Edge 打开。';
         ui.voiceStatus.classList.add('warn');
         return;
+      }
+
+      if (IS_INAPP) {
+        ui.voiceStatus.textContent = '⚠️ 检测到 App 内置浏览器（如微信），常会拦截语音播报，建议点右上角用系统浏览器打开。';
+        ui.voiceStatus.classList.add('warn');
       }
 
       if (zhVoices.length > 0) {
@@ -1221,12 +1280,14 @@
           if (v.voiceURI === audio.selectedVoiceURI) opt.selected = true;
           ui.voiceSelect.appendChild(opt);
         });
-        ui.voiceStatus.textContent = `✅ 已检测到 ${zhVoices.length} 个中文语音，点击顶部「测试提示音」可试听。`;
-        ui.voiceStatus.classList.remove('warn');
+        if (!IS_INAPP) {
+          ui.voiceStatus.textContent = `✅ 已检测到 ${zhVoices.length} 个中文语音，点击顶部「测试提示音」可试听。`;
+          ui.voiceStatus.classList.remove('warn');
+        }
       } else if (allVoices.length > 0) {
         const autoOpt = document.createElement('option');
         autoOpt.value = '';
-        autoOpt.textContent = '未找到中文语音包（尝试系统默认）';
+        autoOpt.textContent = '使用系统默认中文 (zh-CN)';
         ui.voiceSelect.appendChild(autoOpt);
         allVoices.slice(0, 15).forEach(v => {
           const opt = document.createElement('option');
@@ -1234,16 +1295,35 @@
           opt.textContent = `${v.name} (${v.lang})`;
           ui.voiceSelect.appendChild(opt);
         });
-        ui.voiceStatus.textContent = '⚠️ 未检测到中文语音包。建议用 Edge 浏览器打开，或在系统设置中安装「中文(简体)」语音包。';
-        ui.voiceStatus.classList.add('warn');
+        if (!IS_INAPP) {
+          ui.voiceStatus.textContent = IS_MOBILE
+            ? '⚠️ 手机未列出中文语音包，请在手机系统「文字转语音(TTS)」中下载中文语音，或用 Safari / Edge 打开。'
+            : '⚠️ 未检测到中文语音包。建议用 Edge 浏览器打开，或在系统设置中安装「中文(简体)」语音包。';
+          ui.voiceStatus.classList.add('warn');
+        }
       } else {
-        ui.voiceSelect.innerHTML = '<option value="">等待系统加载语音包...</option>';
-        ui.voiceStatus.textContent = '提示：如无语音，建议使用 Edge 浏览器或安装系统中文语音包。';
-        ui.voiceStatus.classList.add('warn');
+        ui.voiceSelect.innerHTML = '<option value="">系统默认中文 (zh-CN)</option>';
+        if (!IS_INAPP) {
+          ui.voiceStatus.textContent = IS_MOBILE
+            ? '提示：手机端请确保关闭静音键，并点击「测试提示音」激活语音。'
+            : '提示：如无语音，建议使用 Edge 浏览器或安装系统中文语音包。';
+          ui.voiceStatus.classList.add('warn');
+        }
       }
     }
 
     audio.onVoicesUpdated = populateVoiceUI;
+    audio.onSpeechDiagnostic = (status) => {
+      if (status === 'ok') {
+        ui.voiceStatus.textContent = '✅ 中文语音播报正常！';
+        ui.voiceStatus.classList.remove('warn');
+      } else {
+        ui.voiceStatus.textContent = IS_MOBILE
+          ? '⚠️ 手机未能发出语音：请检查是否开启了静音键、是否在微信内打开（请改用 Safari/Chrome），或在手机设置中开启「文字转语音(TTS)」中文引擎。'
+          : '⚠️ 语音播报未响应：请换用 Edge 浏览器，或在系统设置中检查中文语音包。';
+        ui.voiceStatus.classList.add('warn');
+      }
+    };
     populateVoiceUI(audio.refreshVoices(), audio.voices);
 
     const state = {
@@ -1349,6 +1429,8 @@
         audio.startBgm(ui.bgmSelect.value);
         if (state.stepElapsed === 0) {
           enterStep(state.stepIndex);
+        } else {
+          audio.unlockSpeech();
         }
       } else {
         state.running = false;
@@ -1656,7 +1738,7 @@
       audio.init();
       audio.refreshVoices();
       audio.playChime('phase');
-      audio.speak('提示音与中文语音指挥已就绪，请放松双眼。', true);
+      audio.speak('提示音与中文语音指挥已就绪，请放松双眼。', true, true);
     });
 
     ui.btnFullscreen.addEventListener('click', () => {
@@ -1721,7 +1803,7 @@
     ui.voiceSelect.addEventListener('change', () => {
       audio.selectedVoiceURI = ui.voiceSelect.value;
       if (audio.voiceEnabled) {
-        audio.speak('已切换中文语音，请放松双眼。', true);
+        audio.speak('已切换中文语音，请放松双眼。', true, true);
       }
     });
 
